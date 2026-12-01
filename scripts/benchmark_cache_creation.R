@@ -1,6 +1,7 @@
 source("scripts/setup_score_cache_mle.R")
 source("scripts/cache_creation_refactoring.R")
 params <- readRDS(file = "tests/testthat/testdata/input_score_cache_mle.RData")
+generate_plot = FALSE
 
 # Note:
 # adjustment is not included/tested in the functions defined in "scripts/cache_creation_refactoring.R"
@@ -26,65 +27,68 @@ mleparams <- setupScoreCache.mle_orig(data.df = params$data.df,
                                  group.ids = params$group.ids,
                                  control = params$control)
 
-mleparams_mod <- setupScoreCache.mle_mod(data.df = params$data.df,
-                                         data.dists = params$data.dists,
-                                         adj.vars = params$adj.vars,
-                                         cor.vars = params$cor.vars,
-                                         dag.banned = params$dag.banned,
-                                         dag.retained = params$dag.retained,
-                                         max.parents = params$max.parents,
-                                         which.nodes = params$which.nodes,
-                                         defn.res = params$defn.res,
-                                         dry.run = params$dry.run,
-                                         verbose = params$verbose,
-                                         debugging = params$debugging,
-                                         centre = params$centre,
-                                         force.method = params$force.method,
-                                         group.var = params$group.var,
-                                         grouped.vars = params$grouped.vars,
-                                         group.ids = params$group.ids,
-                                         control = params$control)
-
-# all.equal(mleparams$data.df.multi, mleparams_mod$data.df.multi, check.attributes = FALSE)
-res <- bench::mark(setupScoreCache.mle_orig(data.df = params$data.df,
-                                       data.dists = params$data.dists,
-                                       adj.vars = params$adj.vars,
-                                       cor.vars = params$cor.vars,
-                                       dag.banned = params$dag.banned,
-                                       dag.retained = params$dag.retained,
-                                       max.parents = params$max.parents,
-                                       which.nodes = params$which.nodes,
-                                       defn.res = params$defn.res,
-                                       dry.run = params$dry.run,
-                                       verbose = params$verbose,
-                                       debugging = params$debugging,
-                                       centre = params$centre,
-                                       force.method = params$force.method,
-                                       group.var = params$group.var,
-                                       grouped.vars = params$grouped.vars,
-                                       group.ids = params$group.ids,
-                                       control = params$control),
-                   setupScoreCache.mle_mod(data.df = params$data.df,
-                                           data.dists = params$data.dists,
-                                           adj.vars = params$adj.vars,
-                                           cor.vars = params$cor.vars,
-                                           dag.banned = params$dag.banned,
-                                           dag.retained = params$dag.retained,
-                                           max.parents = params$max.parents,
-                                           which.nodes = params$which.nodes,
-                                           defn.res = params$defn.res,
-                                           dry.run = params$dry.run,
-                                           verbose = params$verbose,
-                                           debugging = params$debugging,
-                                           centre = params$centre,
-                                           force.method = params$force.method,
-                                           group.var = params$group.var,
-                                           grouped.vars = params$grouped.vars,
-                                           group.ids = params$group.ids,
-                                           control = params$control),
-                   min_time = 0.5,
-                   check = function(x, y) all.equal(x, y, check.attributes = FALSE),
-                   iterations = 100)
+# The function `setupScoreCache.mle_mod` contains an optimized version of the code computing `data.df.multi`.
+# It removes the `cbind` and the `as.data.frame` on every iteration.
+# Uncomment the lines below for comparing results and speedup with its original implementation.
+#mleparams_mod <- setupScoreCache.mle_mod(data.df = params$data.df,
+#                                         data.dists = params$data.dists,
+#                                         adj.vars = params$adj.vars,
+#                                         cor.vars = params$cor.vars,
+#                                         dag.banned = params$dag.banned,
+#                                         dag.retained = params$dag.retained,
+#                                         max.parents = params$max.parents,
+#                                         which.nodes = params$which.nodes,
+#                                         defn.res = params$defn.res,
+#                                         dry.run = params$dry.run,
+#                                         verbose = params$verbose,
+#                                         debugging = params$debugging,
+#                                         centre = params$centre,
+#                                         force.method = params$force.method,
+#                                         group.var = params$group.var,
+#                                         grouped.vars = params$grouped.vars,
+#                                         group.ids = params$group.ids,
+#                                         control = params$control)
+#
+#all.equal(mleparams$data.df.multi, mleparams_mod$data.df.multi, check.attributes = FALSE)
+#res <- bench::mark(setupScoreCache.mle_orig(data.df = params$data.df,
+#                                       data.dists = params$data.dists,
+#                                       adj.vars = params$adj.vars,
+#                                       cor.vars = params$cor.vars,
+#                                       dag.banned = params$dag.banned,
+#                                       dag.retained = params$dag.retained,
+#                                       max.parents = params$max.parents,
+#                                       which.nodes = params$which.nodes,
+#                                       defn.res = params$defn.res,
+#                                       dry.run = params$dry.run,
+#                                       verbose = params$verbose,
+#                                       debugging = params$debugging,
+#                                       centre = params$centre,
+#                                       force.method = params$force.method,
+#                                       group.var = params$group.var,
+#                                       grouped.vars = params$grouped.vars,
+#                                       group.ids = params$group.ids,
+#                                       control = params$control),
+#                   setupScoreCache.mle_mod(data.df = params$data.df,
+#                                           data.dists = params$data.dists,
+#                                           adj.vars = params$adj.vars,
+#                                           cor.vars = params$cor.vars,
+#                                           dag.banned = params$dag.banned,
+#                                           dag.retained = params$dag.retained,
+#                                           max.parents = params$max.parents,
+#                                           which.nodes = params$which.nodes,
+#                                           defn.res = params$defn.res,
+#                                           dry.run = params$dry.run,
+#                                           verbose = params$verbose,
+#                                           debugging = params$debugging,
+#                                           centre = params$centre,
+#                                           force.method = params$force.method,
+#                                           group.var = params$group.var,
+#                                           grouped.vars = params$grouped.vars,
+#                                           group.ids = params$group.ids,
+#                                           control = params$control),
+#                   min_time = 0.5,
+#                   check = function(x, y) all.equal(x, y, check.attributes = FALSE),
+#                   iterations = 100)
 # Results of the benchmark:
 # A tibble: 2 × 13
 # expression     min  median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time result
@@ -102,7 +106,7 @@ res <- bench::mark(setupScoreCache.mle_orig(data.df = params$data.df,
 ## Microbenchmarking cache creation
 # It also check if the outputs are the same, it returns error otherwise
 # Compare cache creation: pure R using combn VS C implementation also used by the Bayes method
-(lb <- bench::mark(
+lb <- bench::mark(
 cache_orig = computeCache_orig(params$adj.vars, mleparams$nvars, mleparams$data.df, mleparams$data.df.lv, params$max.parents, params$data.dists),
 cache_doCall = computeCache_doCall(params$adj.vars, mleparams$nvars, mleparams$data.df, mleparams$data.df.lv, params$max.parents, params$data.dists),
 cache_inForLoop = computeCache_inForLoop(params$adj.vars, mleparams$nvars, mleparams$data.df, mleparams$data.df.lv, params$max.parents, params$data.dists),
@@ -112,7 +116,9 @@ cache_C = computeCache_C(params$adj.vars, mleparams$nvars, mleparams$data.df,
                                mleparams$data.df.multi, mleparams$data.df.lv, max_parents, params$data.dists,
                                params$defn.res, params$dag.banned, params$dag.retained, params$which.nodes),
 min_time = 0.5,
-iterations = 100))
+iterations = 100)
+
+lb
 # Results of the benchmark:
 #expression         min median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time result       memory
 #<bch:expr>      <bch:> <bch:>     <dbl> <bch:byt>    <dbl> <int> <dbl>   <bch:tm> <list>       <list>
@@ -182,15 +188,41 @@ iterations = 100))
 # is used to compute `node.defn` and the `children` vector
 
 
+if (generate_plot){
+	library(ggplot2)
+        library(dplyr)
+        library(tidyr)
 
-# To visualize results:
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-lb %>%
-unnest(c(time, gc)) %>%
-filter(gc == "none") %>%
-mutate(expression = as.character(expression)) %>%
-ggplot(aes(x = mem_alloc, y = time, color = expression)) +
-geom_point() +
-bench::scale_color_bench_expr(scales::brewer_pal(type = "qual", palette = 3))
+        pal <- scales::brewer_pal(type = "qual", palette = 3)
+
+        d <- lb %>%
+          unnest(c(time, gc)) %>%
+          filter(gc == "none") %>%
+          mutate(
+            expression = as.character(expression),
+            time_ms = as.numeric(time) * 1000,
+            mem_b = as.numeric(mem_alloc)
+          )
+
+        # Levels ordered by memory, labeled with the formatted size
+        mem_levels <- sort(unique(d$mem_b))
+        d <- d %>%
+          mutate(mem = factor(mem_b, levels = mem_levels,
+                              labels = scales::label_bytes()(mem_levels)))
+
+        ggplot(d, aes(mem, time_ms, color = expression, fill = expression)) +
+          geom_boxplot(alpha = 0.15, outlier.shape = NA,
+                       position = position_dodge(0.8), width = 0.7) +
+          geom_point(position = position_jitterdodge(jitter.width = 0.15, dodge.width = 0.8),
+                     alpha = 0.6, size = 1.8) +
+          scale_y_log10(
+            breaks = c(1.5, 3, 5, 10, 20, 50, 100, 200, 500),
+            labels = scales::label_number(suffix = " ms", accuracy = 0.1, drop0trailing = TRUE)
+          ) +
+          annotation_logticks(sides = "l") +
+          scale_color_manual(values = pal(n_distinct(d$expression)),
+                             aesthetics = c("color", "fill")) +
+          labs(x = "Memory allocated", y = "Time", color = NULL, fill = NULL) +
+          theme_minimal(base_size = 12) +
+          theme(legend.position = "bottom")
+}

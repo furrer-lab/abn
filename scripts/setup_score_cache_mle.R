@@ -122,61 +122,20 @@ setupScoreCache.mle_mod <-
     }
 
     # unpacking the multinomial variables in the data.df
-
-    #data.df.multi <- NULL
-    #data.df.multi.list <- vector('list', nvars)
-    #colnames.list <- vector('list', nvars)
-    #for (i in 1:nvars) {
-    #  if (data.dists[[i]] %in% c("binomial", "poisson", "gaussian")) {
-    #    data.df.multi.list[[i]] <- data.df[, i]
-    #    colnames.list[[i]] <- colnames(data.df)[i]
-    #    #data.df.multi <- as.data.frame(cbind(data.df.multi, data.df[, i]))
-    #    #colnames(data.df.multi)[length(colnames(data.df.multi))] <- colnames(data.df)[i]
-    #  } else {
-    #    tmp <- model.matrix(~-1 + factor(data.df.lvl[, i]))
-    #    colnames.list[[i]] <- paste0(names(data.df.lvl)[i], levels(factor(data.df.lvl[, i])))
-    #    data.df.multi.list[[i]] <- tmp
-    #    #colnames(tmp) <- paste0(names(data.df.lvl)[i], levels(factor(data.df.lvl[, i])))
-    #    #data.df.multi <- as.data.frame(cbind(data.df.multi, tmp))
-    #  }
-    #}
-    #data.df.multi <- as.data.frame(do.call('cbind', data.df.multi.list))
-    #colnames(data.df.multi) <- unlist(colnames.list)
-
-    n_rows <- nrow(data.df)
-    data.df.multi.list <- matrix(NA_real_, nrow = n_rows, ncol = nvars)
-    n_filled <- 0
-    chunk_size <- 10    # grow by this many columns
-    colnames.list <- vector('list', nvars)
+    data.df.multi <- NULL
+    data.df.multi.list <- vector('list', nvars)
     for (i in 1:nvars) {
       if (data.dists[[i]] %in% c("binomial", "poisson", "gaussian")) {
-        new_col <- data.df[, i]
-        n_filled <- n_filled + 1
-        if (n_filled > ncol(data.df.multi.list)) {
-          new_ncol <- ncol(data.df.multi.list) + chunk_size
-          new_mat <- matrix(NA_real_, nrow = n_rows, ncol = new_ncol)
-          new_mat[, 1:n_filled-1] <- data.df.multi.list[, 1:n_filled-1]
-          data.df.multi.list <- new_mat
-        }
-        data.df.multi.list[, n_filled] <- new_col
-        colnames.list[[i]] <- colnames(data.df)[i]
+        m <- matrix(data.df[, i], ncol = 1,
+					  dimnames = list(NULL, colnames(data.df)[i]))
       } else {
-        tmp <- model.matrix(~-1 + factor(data.df.lvl[, i]))
-        colnames.list[[i]] <- paste0(names(data.df.lvl)[i], levels(factor(data.df.lvl[, i])))
-        new_col <- tmp
-        cols_needed <- n_filled + ncol(tmp)
-        if (cols_needed > ncol(data.df.multi.list)) {
-          new_ncol <- ncol(data.df.multi.list) + chunk_size
-          new_mat <- matrix(NA_real_, nrow = n_rows, ncol = new_ncol)
-          new_mat[, 1:n_filled] <- data.df.multi.list[, 1:n_filled]
-          data.df.multi.list <- new_mat
-        }
-        data.df.multi.list[, (n_filled + 1):cols_needed] <- new_col
-        n_filled <- cols_needed
+	f <- factor(data.df.lvl[, i])
+        m <- model.matrix(~-1 + f)
+        colnames(m) <- paste0(names(data.df.lvl)[i], levels(f))
       }
+      data.df.multi.list[[i]] <- m
     }
-    data.df.multi <- as.data.frame(data.df.multi.list[, 1:n_filled, drop = FALSE])
-    colnames(data.df.multi) <- unlist(colnames.list)
+    data.df.multi <- as.data.frame(do.call('cbind', data.df.multi.list))
 
     return(list(nvars = nvars, nobs = nobs, data.df.lvl = data.df.lvl, data.df = data.df, data.df.multi = data.df.multi))
 
