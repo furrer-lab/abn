@@ -711,71 +711,64 @@ newBuildScoreCache.mle <-
       # Prepare multithreading
       ncores <- control[["ncores"]]
       if (ncores > 1) {
-	varenv <- c("mycache", "data.df.multi", "data.df", "data.df.lvl")
-	if (verbose){
-          path <- path.expand(paste0(getwd(), "/build_score_cache_mle.out"))
-          message(paste("Writing cluster output to: ", path))
-          if(file.exists(path)){
-            file.remove(path)
-            message(paste("File exists and will be overwritten:", path))
-          }
-	  if (control[["cluster.type"]] == "PSOCK") {
-              cl <- makeCluster(ncores,
-				type = "PSOCK",
-				rscript_args = "--no-environ",
-				path)
-              on.exit(stopCluster(cl), add = TRUE)
-              clusterExport(cl, varlist = varenv, envir = environment())
-          } else {
-              registerDoParallel(cores = ncores)
-          }
-
-        } else {
-	  if (control[["cluster.type"]] == "PSOCK") {
-              cl <- makeCluster(ncores,
-				type = "PSOCK",
-				rscript_args = "--no-environ")
-              on.exit(stopCluster(cl), add = TRUE)
-              clusterExport(cl, varlist = varenv, envir = environment())
-              registerDoParallel(cl)
-          } else {
-              registerDoParallel(cores = ncores)
-          }
-	  nc <- ncol(res)
-	  parts <- foreach(g = grp,
-                       .packages = c("stats", "lme4", "mclogit", "nnet"),
-		       .noexport = varenv,
-                       .verbose = verbose) %dopar% {
-                       X <- NULL
-                       if(is.null(group.var)){
-			   first <- g[1]
-                           multinomial <- "multinomial" %in% data.dists[as.logical(mycache$node.defn[first, ])]
-                           X <- compute_X(mycache$node.defn.multi[first, ], adj.vars, multinomial, data.df.multi)
-                       }
-		       local_res <- matrix(NA_real_, length(g), nc)
-		       for (idx in 1:length(g)){
-			   row.num <- g[idx]
-                           Y <- if (is.null(group.var)) Y_list[[mycache[["children"]][row.num]]] else NULL
-		           local_res[idx, ] <- forLoopContent_precomputedXY(row.num = row.num,
-                                                                   X = X,
-                                                                   Y = Y,
-                                                                   mycache = mycache,
-                                                                   data.dists = data.dists,
-                                                                   data.df.multi = data.df.multi,
-								   data.df.grouping = data.df.grouping,
-                                                                   adj.vars = adj.vars,
-                                                                   data.df = data.df,
-                                                                   data.df.lvl = data.df.lvl,
-                                                                   group.var = group.var,
-                                                                   group.ids = group.ids,
-                                                                   control = control,
-                                                                   n = nvars,
-                                                                   verbose = verbose)
-		       }
-		       list(idx = g, val = local_res)
-	  }
-	  for (p in parts) res[p$idx, ] <- p$val
+	if (control[["cluster.type"]] == "PSOCK") {
+		cl <- if (verbose) {
+			path <- path.expand(paste0(getwd(), "/build_score_cache_mle.out"))
+                        message(paste("Writing cluster output to: ", path))
+                        if(file.exists(path)){
+                          file.remove(path)
+                          message(paste("File exists and will be overwritten:", path))
+                        }
+			makeCluster(ncores,
+                                type = "PSOCK",
+                                rscript_args = "--no-environ",
+                                path)
+		} else {
+			makeCluster(ncores,
+                                type = "PSOCK",
+                                rscript_args = "--no-environ")
+		}
+		on.exit(stopCluster(cl), add = TRUE)
+		registerDoParallel(cl)
+	} else {
+		registerDoParallel(cores = ncores)
 	}
+
+	varenv <- c("mycache", "data.df.multi", "data.df", "data.df.lvl")
+	nc <- ncol(res)
+	parts <- foreach(g = grp,
+                     .packages = c("stats", "lme4", "mclogit", "nnet"),
+	             .noexport = varenv,
+                     .verbose = verbose) %dopar% {
+                     X <- NULL
+                     if(is.null(group.var)){
+			 first <- g[1]
+                         multinomial <- "multinomial" %in% data.dists[as.logical(mycache$node.defn[first, ])]
+                         X <- compute_X(mycache$node.defn.multi[first, ], adj.vars, multinomial, data.df.multi)
+                     }
+	             local_res <- matrix(NA_real_, length(g), nc)
+	             for (idx in 1:length(g)){
+			 row.num <- g[idx]
+                         Y <- if (is.null(group.var)) Y_list[[mycache[["children"]][row.num]]] else NULL
+	                 local_res[idx, ] <- forLoopContent_precomputedXY(row.num = row.num,
+                                                                 X = X,
+                                                                 Y = Y,
+                                                                 mycache = mycache,
+                                                                 data.dists = data.dists,
+                                                                 data.df.multi = data.df.multi,
+								 data.df.grouping = data.df.grouping,
+                                                                 adj.vars = adj.vars,
+                                                                 data.df = data.df,
+                                                                 data.df.lvl = data.df.lvl,
+                                                                 group.var = group.var,
+                                                                 group.ids = group.ids,
+                                                                 control = control,
+                                                                 n = nvars,
+                                                                 verbose = verbose)
+	             }
+	             list(idx = g, val = local_res)
+	}
+	for (p in parts) res[p$idx, ] <- p$val
       } else {
         for (k in 1:length(grp)){
 	    X <- NULL
