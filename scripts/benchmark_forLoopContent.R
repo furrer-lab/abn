@@ -2,9 +2,9 @@ source("scripts/setup_score_cache_mle.R")
 source("scripts/cache_creation_refactoring.R")
 source("scripts/forLoopContent_refactoring.R")
 require(foreach)
-library(nnet)
 params <- readRDS(file = "tests/testthat/testdata/input_score_cache_mle.RData")
 params$max.parents <- unique(params$max.parents)
+generate_plot = FALSE
 
 mleparams <- setupScoreCache.mle_orig(data.df = params$data.df,
                                  data.dists = params$data.dists,
@@ -27,14 +27,12 @@ mleparams <- setupScoreCache.mle_orig(data.df = params$data.df,
 
 cache_orig = computeCache_orig(params$adj.vars, mleparams$nvars, mleparams$data.df,
                                mleparams$data.df.lv, params$max.parents, params$data.dists)
-cache_precomputeXY = computeCache_precomputeX(params$adj.vars, mleparams$nvars, mleparams$data.df,
-                               mleparams$data.df.multi, mleparams$data.df.lv, params$max.parents, params$data.dists)
 
 # Check GC status for the original code
-res <- bench::mark(call_forLoopContent_orig(params$adj.vars,mleparams$nvars,mleparams$data.df,
-                                            mleparams$data.df.multi, mleparams$data.df.lvl,
-                                            params$max.parents,params$data.dists,cache_orig,
-                                            params$control,params$verbose))
+#res <- bench::mark(call_forLoopContent_orig(params$adj.vars,mleparams$nvars,mleparams$data.df,
+#                                            mleparams$data.df.multi, mleparams$data.df.lvl,
+#                                            params$max.parents,params$data.dists,cache_orig,
+#                                            params$control,params$verbose))
 # Warning message:
 #  Some expressions had a GC in every iteration; so filtering is disabled.
 # A tibble: 1 × 13
@@ -44,31 +42,31 @@ res <- bench::mark(call_forLoopContent_orig(params$adj.vars,mleparams$nvars,mlep
 #  # ℹ 2 more variables: time <list>, gc <list>
 
 ######################
-# Benchmark foreach vs R for loop, using the original forLoopContent function
+# Example of benchmarks: foreach vs R `for` loop, using the original forLoopContent function
 # Compare results and performance between: foreach (as in the original code), foreach without "combine" option, R for loop
-
-res <- bench::mark(orig = call_forLoopContent_orig(params$adj.vars,mleparams$nvars,mleparams$data.df,
-                                                   mleparams$data.df.multi, mleparams$data.df.lvl,
-                                                   params$max.parents,
-                                                   params$data.dists,cache_orig,
-                                                   params$control,params$verbose),
-                   foreachrows = call_forLoopContent_foreachrows(params$adj.vars,mleparams$nvars,mleparams$data.df,
-                                                   mleparams$data.df.multi, mleparams$data.df.lvl,
-                                                   params$max.parents,
-                                                   params$data.dists,cache_orig,
-                                                   params$control,params$verbose),
-                   noforeach = call_forLoopContent_noforeach(params$adj.vars,mleparams$nvars,mleparams$data.df,
-                                                   mleparams$data.df.multi, mleparams$data.df.lvl,
-                                                   params$max.parents,
-                                                   params$data.dists,cache_orig,
-                                                   params$control,params$verbose),
-                   iterations = 5)
+#
+#res <- bench::mark(orig = call_forLoopContent_orig(params$adj.vars,mleparams$nvars,mleparams$data.df,
+#                                                   mleparams$data.df.multi, mleparams$data.df.lvl,
+#                                                   params$max.parents,
+#                                                   params$data.dists,cache_orig,
+#                                                   params$control,params$verbose),
+#                   foreachrows = call_forLoopContent_foreachrows(params$adj.vars,mleparams$nvars,mleparams$data.df,
+#                                                   mleparams$data.df.multi, mleparams$data.df.lvl,
+#                                                   params$max.parents,
+#                                                   params$data.dists,cache_orig,
+#                                                   params$control,params$verbose),
+#                   noforeach = call_forLoopContent_noforeach(params$adj.vars,mleparams$nvars,mleparams$data.df,
+#                                                   mleparams$data.df.multi, mleparams$data.df.lvl,
+#                                                   params$max.parents,
+#                                                   params$data.dists,cache_orig,
+#                                                   params$control,params$verbose),
+#                   iterations = 5)
 # A tibble: 2 × 13
 #expression     min median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time result       memory
 #<bch:expr>   <bch> <bch:>     <dbl> <bch:byt>    <dbl> <int> <dbl>   <bch:tm> <list>       <list>
 #  1 call_forLoo… 26.8s  26.8s    0.0373    1.83GB     1.12     1    30      26.8s <named list> <Rprofmem>
 #  2 call_forLoo…   25s    25s    0.0400    1.78GB     1.12     1    28        25s
-
+#
 # A tibble: 3 × 13
 #expression                                                                                             min median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time result       memory     time       gc
 #<bch:expr>                                                                                           <bch> <bch:>     <dbl> <bch:byt>    <dbl> <int> <dbl>   <bch:tm> <list>       <list>     <list>     <list>
@@ -76,6 +74,65 @@ res <- bench::mark(orig = call_forLoopContent_orig(params$adj.vars,mleparams$nva
 #  2 call_forLoopContent_foreachrows(params$adj.vars, mleparams$nvars, mleparams$data.df, mleparams$data… 26.3s  26.4s    0.0361    1.82GB    0.444    50   615      23.1m <named list> <Rprofmem> <bench_tm> <tibble>
 #  3 call_forLoopContent_noforeach(params$adj.vars, mleparams$nvars, mleparams$data.df, mleparams$data.d… 24.4s  24.8s    0.0328    1.78GB    0.315    50   480      25.4m <named list> <Rprofmem> <bench_tm> <tibble>
 
+##########
+## Benchmark the function call directly with or without matrix preallocation.
+#adj.vars = params$adj.vars
+#nvars = mleparams$nvar
+#data.df = mleparams$data.df
+#data.df.multi = mleparams$data.df.multi
+#data.df.lvl = mleparams$data.df.lvl
+#max.parents = params$max.parents
+#data.dists = params$data.dists
+#mycache = cache_orig
+#control = params$control
+#verbose = params$verbose
+#row.num <- NULL   # To avoid check comment: 'no visible binding for global variable
+#out <- list()
+#rows <- length(mycache[["children"]])
+#res_test <- bench::mark(
+#  only_rcpp = {
+#    for (row.num in 1:rows) {
+#      forLoopContent(row.num = row.num,
+#                     mycache = mycache,
+#                     data.dists = data.dists,
+#                     data.df.multi = data.df.multi,
+#                     adj.vars = NULL, #adj.vars,
+#                     data.df = data.df,
+#                     data.df.lvl = data.df.lvl,
+#                     group.var = NULL, #group.var,
+#                     group.ids = NULL, #group.ids,
+#                     control = control,
+#                     n = nvars,
+#                     verbose = FALSE)
+#    }
+#  },
+#  full_for = {
+#    res <- matrix(NA_real_, rows, 4)
+#    for (row.num in 1:rows) {
+#      res[row.num,] <- forLoopContent(row.num = row.num,
+#                                      mycache = mycache,
+#                                      data.dists = data.dists,
+#                                      data.df.multi = data.df.multi,
+#                                      adj.vars = NULL, #adj.vars,
+#                                      data.df = data.df,
+#                                      data.df.lvl = data.df.lvl,
+#                                      group.var = NULL, #group.var,
+#                                      group.ids = NULL, #group.ids,
+#                                      control = control,
+#                                      n = nvars,
+#                                      verbose = FALSE)
+#    }
+#  }
+#)
+#Warning message:
+#  Some expressions had a GC in every iteration; so filtering is disabled.
+#> res_test
+## A tibble: 2 × 13
+#expression      min median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time
+#<bch:expr> <bch:tm> <bch:>     <dbl> <bch:byt>    <dbl> <int> <dbl>   <bch:tm>
+#  1 only_rcpp     51.8s  51.8s    0.0193    1.78GB    0.521     1    27      51.8s
+# 2 full_for      50.3s  50.3s    0.0199    1.78GB    0.517     1    26      50.3s
+## ℹ 4 more variables: result <list>, memory <list>, time <list>, gc <list>
 
 
 ######################
@@ -91,15 +148,12 @@ res <- bench::mark( orig = call_forLoopContent_orig(params$adj.vars,mleparams$nv
                                                                  mleparams$data.df.multi, mleparams$data.df.lvl,
                                                                  params$max.parents,params$data.dists,cache_orig,
                                                                  params$control,params$verbose),
-                    precomputeXY_all = call_forLoopContent_precomputedXY_all(params$adj.vars,mleparams$nvars,mleparams$data.df,
-                                                                     mleparams$data.df.multi, mleparams$data.df.lvl,
-                                                                     params$max.parents,params$data.dists,cache_orig,
-                                                                     params$control,params$verbose),
 		   ordered = call_forLoopContent_precomputedXY_ordered(params$adj.vars,mleparams$nvars,mleparams$data.df,
                                                                  mleparams$data.df.multi, mleparams$data.df.lvl,
                                                                  params$max.parents,params$data.dists,cache_orig,
                                                                  params$control,params$verbose),
                     iterations = 5)
+res
 # A tibble: 2 × 13
 # expression        min   median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time result            memory                   time       gc
 #<bch:expr>   <bch:tm> <bch:tm>     <dbl> <bch:byt>    <dbl> <int> <dbl>   <bch:tm> <list>            <list>                   <list>     <list>
@@ -112,68 +166,42 @@ res <- bench::mark( orig = call_forLoopContent_orig(params$adj.vars,mleparams$nv
 #2 precomputeXY  12.6s  12.6s    0.0790  893.24MB    0.869     5    55      1.05m
 #3 ordered       12.6s  12.6s    0.0793  896.76MB    0.778     5    49      1.05m
 
+if (generate_plot){
+	library(ggplot2)
+        library(dplyr)
+        library(tidyr)
 
-##########
-## Test the single function run against the matrix allocation
+        pal <- scales::brewer_pal(type = "qual", palette = 3)
 
-adj.vars = params$adj.vars
-nvars = mleparams$nvar
-data.df = mleparams$data.df
-data.df.multi = mleparams$data.df.multi
-data.df.lvl = mleparams$data.df.lvl
-max.parents = params$max.parents
-data.dists = params$data.dists
-mycache = cache_orig
-control = params$control
-verbose = params$verbose
-row.num <- NULL   # To avoid check comment: 'no visible binding for global variable
-out <- list()
-rows <- length(mycache[["children"]])
-res_test <- bench::mark(
-  only_rcpp = {
-    for (row.num in 1:rows) {
-      forLoopContent(row.num = row.num,
-                     mycache = mycache,
-                     data.dists = data.dists,
-                     data.df.multi = data.df.multi,
-                     adj.vars = NULL, #adj.vars,
-                     data.df = data.df,
-                     data.df.lvl = data.df.lvl,
-                     group.var = NULL, #group.var,
-                     group.ids = NULL, #group.ids,
-                     control = control,
-                     n = nvars,
-                     verbose = FALSE)
-    }
-  },
-  full_for = {
-    res <- matrix(NA_real_, rows, 4)
-    for (row.num in 1:rows) {
-      res[row.num,] <- forLoopContent(row.num = row.num,
-                                      mycache = mycache,
-                                      data.dists = data.dists,
-                                      data.df.multi = data.df.multi,
-                                      adj.vars = NULL, #adj.vars,
-                                      data.df = data.df,
-                                      data.df.lvl = data.df.lvl,
-                                      group.var = NULL, #group.var,
-                                      group.ids = NULL, #group.ids,
-                                      control = control,
-                                      n = nvars,
-                                      verbose = FALSE)
-    }
-  }
-)
-#Warning message:
-#  Some expressions had a GC in every iteration; so filtering is disabled.
-#> res_test
-## A tibble: 2 × 13
-#expression      min median `itr/sec` mem_alloc `gc/sec` n_itr  n_gc total_time
-#<bch:expr> <bch:tm> <bch:>     <dbl> <bch:byt>    <dbl> <int> <dbl>   <bch:tm>
-#  1 only_rcpp     51.8s  51.8s    0.0193    1.78GB    0.521     1    27      51.8s
-# 2 full_for      50.3s  50.3s    0.0199    1.78GB    0.517     1    26      50.3s
-## ℹ 4 more variables: result <list>, memory <list>, time <list>, gc <list>
+        d <- lb %>%
+            unnest(c(time, gc)) %>%
+            mutate(
+                expression = as.character(expression),
+                time_s = as.numeric(time),
+                mem_b  = as.numeric(mem_alloc)
+            )
 
-# If full_for is only a bit slower than only_rcpp, then the allocation solution is no longer the main problem; the forLoopContent function is.
+        mem_levels <- sort(unique(d$mem_b))
+        d <- d %>%
+            mutate(mem = factor(mem_b, levels = mem_levels,
+                                labels = scales::label_bytes(accuracy = 0.01)(mem_levels)))
+
+        ggplot(d, aes(mem, time_s, color = expression, fill = expression)) +
+            geom_boxplot(alpha = 0.15, outlier.shape = NA,
+                         position = position_dodge(0.8), width = 0.7) +
+            geom_point(position = position_jitterdodge(jitter.width = 0.15, dodge.width = 0.8),
+                       alpha = 0.7, size = 2) +
+            scale_y_continuous(
+                breaks = scales::breaks_pretty(n = 8),
+                labels = scales::label_number(suffix = " s", accuracy = 0.1),
+                expand = expansion(mult = 0.08)
+            ) +
+            scale_color_manual(values = pal(max(n_distinct(d$expression), 3)),
+                               aesthetics = c("color", "fill")) +
+            labs(x = "Memory allocated", y = "Time", color = NULL, fill = NULL) +
+            theme_minimal(base_size = 12) +
+            theme(legend.position = "bottom")
+}
+
 
 
