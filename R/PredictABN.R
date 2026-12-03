@@ -2038,13 +2038,26 @@ predict_node_from_children_multinomial <- function(data, dists, fit, node, evide
   }
 
   node_coef_vec <- sapply(lvl_names, function(lvl) {
-    pattern <- paste0("^", node, "\\.?", lvl, "$")
-    matched_key <- grep(pattern, names(eq), value = TRUE)
-
-    if (length(matched_key) > 0) {
-      return(as.numeric(eq[[matched_key]]))
+    if (dists[[node]] == "multinomial"){
+      lvl_node_names <- levels(data[[node]])
+      
+      sapply(lvl_node_names, function(lvl_node){
+        pattern <- paste0("^", node, "\\.?", lvl_node, "\\.?",lvl,"$")
+        matched_key <- grep(pattern, names(eq), value = TRUE)
+        if (length(matched_key) > 0) {
+          return(as.numeric(eq[[matched_key]]))
+        } else {
+          return(0)
+        }
+      })
     } else {
-      return(0)
+      pattern <- paste0("^", node, "\\.?",lvl,"$")
+      matched_key <- grep(pattern, names(eq), value = TRUE)
+      if (length(matched_key) > 0) {
+        return(as.numeric(eq[[matched_key]]))
+      } else {
+        return(0)
+      }
     }
   })
 
@@ -2229,18 +2242,17 @@ predict_node_from_children_multinomial <- function(data, dists, fit, node, evide
              log_unnormalized <- sapply(levels_node, function(l){
                y_idx <- match(l, levels_node)
                
+               intercept_tmp_nnref <- if (length(intercept_tmp) == length(lvl_names)){
+                 intercept_tmp[-1]
+               } else {
+                 intercept_tmp
+               }
+               
+               coef_parent_l <- as.numeric(node_coef_vec[y_idx,-1])
+               
                # Compute log-terms for each child category state, then combine with log-sum-exp
                log_terms_p <- sapply(seq_along(lvl_names), function(p){
-                 clvl <- lvl_names[p]
-                 
-                 coef_non_ref <- sapply(2:length(levels_node), function(l_idx) {
-                   l_name <- levels_node[l_idx]
-                   pattern <- paste0("^", node, "\\.?", l_name, "\\.?", clvl, "$")
-                   matched_key <- grep(pattern, names(eq), value = TRUE)
-                   if (length(matched_key) > 0) as.numeric(eq[[matched_key]]) else 0
-                 })
-                 
-                 log_lik_p <- logL_multinomial(y = y_idx, x = 1, coef = coef_non_ref, continuous_part = intercept_tmp)
+                 log_lik_p <- logL_multinomial(y = p, x = 1, coef = coef_parent_l, continuous_part = intercept_tmp_nnref)
                  
                  # Stay in log space: log(lik * p_pred[p]) = log_lik_p + log(p_pred[p])
                  return(log_lik_p + log(pmax(p_pred[p], 1e-15)))
