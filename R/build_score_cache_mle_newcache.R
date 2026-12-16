@@ -39,7 +39,7 @@ forLoopContent_precomputedXY <-
     # current node's parents names
     parents.names <- names(which(mycache[["node.defn"]][row.num,] != 0))
     # current node's distribution
-    child.dist <- data.dists[child] #       distribution <- data.dists[child]
+    child.dist <- data.dists[child]
 
     ###
     # Beginn of GLMM
@@ -60,28 +60,20 @@ forLoopContent_precomputedXY <-
             gaussian = {
               if (verbose) {message(paste("using lmer with model:", deparse1(model)))} else NA
                 fit <- tryCatch({
-			withCallingHandlers(lme4::lmer(model, data = data.df.grouping),
-					    warning = function(w) {
-                                                  if (verbose) message("lmer warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			lme4::lmer(model, data = data.df.grouping)
                 }, error=function(e)NULL)
 
                 if (is.null(fit)){
                   # relax tolerances for change in parameter values and objective function.
                   fit <- tryCatch({
-			  withCallingHandlers(lme4::lmer(model, data = data.df.grouping,
+			  lme4::lmer(model, data = data.df.grouping,
                                               control = lme4::lmerControl(check.rankX = control[["check.rankX"]],
                                                                           check.scaleX = control[["check.scaleX"]],
                                                                           check.conv.grad = lme4::.makeCC(action = control[["check.conv.grad"]]),
                                                                           check.conv.singular = lme4::.makeCC(action = control[["check.conv.singular"]]),
                                                                           check.conv.hess = lme4::.makeCC(action = control[["check.conv.hess"]]),
                                                                           optCtrl = list(xtol_abs = control[["xtol_abs"]],
-                                                                                         ftol = control[["ftol_abs"]]))),
-					      warning = function(w) {
-                                                  if (verbose) message("lmer with relaxed tolerances warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+                                                                                         ftol = control[["ftol_abs"]])))
                   }, error=function(e)NULL)
                 }
 
@@ -90,17 +82,13 @@ forLoopContent_precomputedXY <-
             binomial = {
                 if (verbose) {message(paste("using glmer with model:", deparse1(model)))} else NA
                 fit <- tryCatch({
-			withCallingHandlers(lme4::glmer(model, data = data.df.grouping, family = "binomial"),
-					    warning = function(w) {
-                                                  if (verbose) message("glmer binomial warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			lme4::glmer(model, data = data.df.grouping, family = "binomial")
                 }, error=function(e)NULL)
 
                 if (is.null(fit)){
                   # relax tolerances for change in parameter values and objective function.
                   fit <- tryCatch({
-			  withCallingHandlers(lme4::glmer(model, data = data.df.grouping, family = "binomial",
+			  lme4::glmer(model, data = data.df.grouping, family = "binomial",
                                                control = lme4::glmerControl(tolPwrss = control[["tolPwrss"]],
                                                                             check.rankX = control[["check.rankX"]],
                                                                             check.scaleX = control[["check.scaleX"]],
@@ -108,11 +96,7 @@ forLoopContent_precomputedXY <-
                                                                             check.conv.singular = lme4::.makeCC(action = control[["check.conv.singular"]]),
                                                                             check.conv.hess = lme4::.makeCC(action = control[["check.conv.hess"]]),
                                                                             optCtrl = list(xtol_abs = control[["xtol_abs"]],
-                                                                                           ftol = control[["ftol_abs"]]))),
-					      warning = function(w) {
-                                                  if (verbose) message("glmer with relaxed tolerances warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+                                                                                           ftol = control[["ftol_abs"]])))
                   }, error=function(e)NULL)
                 }
 
@@ -124,17 +108,13 @@ forLoopContent_precomputedXY <-
               fit <- NULL
               if(control[["only_glmmTMB_poisson"]] == FALSE) {
                 fit <- tryCatch({
-			withCallingHandlers(lme4::glmer(model, data = data.df.grouping, family = "poisson"),
-					    warning = function(w) {
-                                                  if (verbose) message("glmer poisson warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			lme4::glmer(model, data = data.df.grouping, family = "poisson")
                 }, error=function(e)NULL)
 
                 if (is.null(fit)){
                   # relax tolerances for change in parameter values and objective function.
                   fit <- tryCatch({
-			  withCallingHandlers(lme4::glmer(model, data = data.df.grouping, family = "poisson",
+			  lme4::glmer(model, data = data.df.grouping, family = "poisson",
                                                control = lme4::glmerControl(tolPwrss = control[["tolPwrss"]],
                                                                             check.rankX = control[["check.rankX"]],
                                                                             check.scaleX = control[["check.scaleX"]],
@@ -142,11 +122,7 @@ forLoopContent_precomputedXY <-
                                                                             check.conv.singular = lme4::.makeCC(action = control[["check.conv.singular"]]),
                                                                             check.conv.hess = lme4::.makeCC(action = control[["check.conv.hess"]]),
                                                                             optCtrl = list(xtol_abs = control[["xtol_abs"]],
-                                                                                           ftol = control[["ftol_abs"]]))),
-					      warning = function(w) {
-                                                  if (verbose) message("glmer poisson with relaxed tolerances warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+                                                                                           ftol = control[["ftol_abs"]])))
                   }, error=function(e)NULL)
                 }
               } else if(control[["only_glmmTMB_poisson"]] == TRUE) {
@@ -154,11 +130,7 @@ forLoopContent_precomputedXY <-
                   # try glmmTMB as alternative
                   if (verbose) {message(paste("trying glmmTMB with model:", deparse1(model)))} else NA
                   fit <- tryCatch({
-                    withCallingHandlers(glmmTMB::glmmTMB(model, data = data.df.grouping, family = "poisson"),
-					warning = function(w) {
-                                                  if (verbose) message("glmmTMB warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			  glmmTMB::glmmTMB(model, data = data.df.grouping, family = "poisson")
                   }, error=function(e)NULL)
                 }
               } else {
@@ -179,19 +151,11 @@ forLoopContent_precomputedXY <-
 
               if (control[["catcov.mblogit"]] == "free"){
                 fit <- tryCatch({
-                  withCallingHandlers(mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "free"), 
-				    warning = function(w) {
-                                                  if (verbose) message("catcov.mblogit free warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "free")
                 }, error=function(e) NULL)
               } else if (control[["catcov.mblogit"]] == "diagonal"){
                 fit <- tryCatch({
-                  withCallingHandlers(mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "diagonal"),
-				      warning = function(w) {
-                                                  if (verbose) message("catcov.mblogit diagonal warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "diagonal")
                   # manipulate VarCov to bring in correct shape
                   fit_vcov <- matrix(0, nrow = length(fit$VarCov), ncol = length(fit$VarCov))
                   diag(fit_vcov) <- unlist(fit$VarCov, use.names = FALSE)
@@ -212,11 +176,7 @@ forLoopContent_precomputedXY <-
               } else if (control[["catcov.mblogit"]] == "single"){
                 stop("'catcov.mblogit' == 'single' is not yet implemented.")
                 fit <- tryCatch({
-			withCallingHandlers(mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "single"),
-					    warning = function(w) {
-                                                  if (verbose) message("catcov.mblogit single warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+			mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "single")
                 }, error=function(e) NULL)
                 # manipulate VarCov to bring in correct shape
               } else {
@@ -231,23 +191,15 @@ forLoopContent_precomputedXY <-
                   # }, error=function(e)NULL)
                   if (control[["catcov.mblogit"]] == "free"){
                     fit <- tryCatch({
-                      withCallingHandlers(mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "free",
+			    mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "free",
                                               control = mclogit::mclogit.control(epsilon = control[["epsilon"]],
-                                                                                 trace = control[["trace.mblogit"]])),
-					  warning = function(w) {
-                                                  if (verbose) message("catcov.mblogit free warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+                                                                                 trace = control[["trace.mblogit"]]))
                     }, error=function(e) NULL)
                   } else if (control[["catcov.mblogit"]] == "diagonal"){
                     fit <- tryCatch({
-                        withCallingHandlers(mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "diagonal",
+                        mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "diagonal",
                                               control = mclogit::mclogit.control(epsilon = control[["epsilon"]],
-                                                                                 trace = control[["trace.mblogit"]])),
-					    warning = function(w) {
-                                                  if (verbose) message("catcov.mblogit diagonal warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+                                                                                 trace = control[["trace.mblogit"]]))
                       # manipulate VarCov to bring in correct shape
                       fit_vcov <- matrix(0, nrow = length(fit$VarCov), ncol = length(fit$VarCov))
                       diag(fit_vcov) <- unlist(fit$VarCov, use.names = FALSE)
@@ -268,13 +220,9 @@ forLoopContent_precomputedXY <-
                   } else if (control[["catcov.mblogit"]] == "single"){
                     stop("'catcov.mblogit' == 'single' is not yet implemented.")
                     fit <- tryCatch({
-                        withCallingHandlers(mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "single",
+			    mclogit::mblogit(formula = model_basic, random = model_random, data = data.df.grouping, catCov = "single",
                                             control = mclogit::mclogit.control(epsilon = control[["epsilon"]],
-                                                                               trace = control[["trace.mblogit"]])),
-					    warning = function(w) {
-                                                  if (verbose) message("catcov.mblogit single warning: ", conditionMessage(w))
-                                                  invokeRestart("muffleWarning")
-                                                })
+                                                                               trace = control[["trace.mblogit"]]))
                     }, error=function(e) NULL)
                     # manipulate VarCov to bring in correct shape
                   } else {
@@ -282,6 +230,7 @@ forLoopContent_precomputedXY <-
                   }
                 }
                 # if fit is still NULL, do not modify model further as this would change the structure of the dag but return very low score (further down)
+
             }
     )
     ###
@@ -678,7 +627,6 @@ newBuildScoreCache.mle <-
     }
     keys <- apply(mycache$node.defn.multi, 1, function(x)  paste(x, collapse = "") )
     grp <- split(seq_len(rows), keys)
-
     if(debugging){
       for (k in 1:length(grp)){
           X <- NULL
@@ -719,56 +667,92 @@ newBuildScoreCache.mle <-
                           file.remove(path)
                           message(paste("File exists and will be overwritten:", path))
                         }
-			makeCluster(ncores,
+			parallel::makeCluster(ncores,
                                 type = "PSOCK",
                                 rscript_args = "--no-environ",
                                 path)
 		} else {
-			makeCluster(ncores,
+			parallel::makeCluster(ncores,
                                 type = "PSOCK",
                                 rscript_args = "--no-environ")
 		}
-		on.exit(stopCluster(cl), add = TRUE)
-		registerDoParallel(cl)
+		on.exit(parallel::stopCluster(cl), add = TRUE)
+		doParallel::registerDoParallel(cl)
 	} else {
-		registerDoParallel(cores = ncores)
+		if(is.null(group.var)){
+			doParallel::registerDoParallel(cores = ncores)
+		} else {
+                    cl <- parallel::makeCluster(ncores, type = "FORK")
+                    on.exit(parallel::stopCluster(cl), add = TRUE)
+                    doParallel::registerDoParallel(cl)
+		}
 	}
 
-	varenv <- c("mycache", "data.df.multi", "data.df", "data.df.lvl")
 	nc <- ncol(res)
-	parts <- foreach(g = grp,
-                     .packages = c("stats", "lme4", "mclogit", "nnet"),
-	             .noexport = varenv,
-                     .verbose = verbose) %dopar% {
-                     X <- NULL
-                     if(is.null(group.var)){
-			 first <- g[1]
-                         multinomial <- "multinomial" %in% data.dists[as.logical(mycache$node.defn[first, ])]
-                         X <- compute_X(mycache$node.defn.multi[first, ], adj.vars, multinomial, data.df.multi)
-                     }
-	             local_res <- matrix(NA_real_, length(g), nc)
-	             for (idx in 1:length(g)){
-			 row.num <- g[idx]
-                         Y <- if (is.null(group.var)) Y_list[[mycache[["children"]][row.num]]] else NULL
-	                 local_res[idx, ] <- forLoopContent_precomputedXY(row.num = row.num,
-                                                                 X = X,
-                                                                 Y = Y,
-                                                                 mycache = mycache,
-                                                                 data.dists = data.dists,
-                                                                 data.df.multi = data.df.multi,
-								 data.df.grouping = data.df.grouping,
-                                                                 adj.vars = adj.vars,
-                                                                 data.df = data.df,
-                                                                 data.df.lvl = data.df.lvl,
-                                                                 group.var = group.var,
-                                                                 group.ids = group.ids,
-                                                                 control = control,
-                                                                 n = nvars,
-                                                                 verbose = verbose)
-	             }
-	             list(idx = g, val = local_res)
+	if(is.null(group.var)){
+		varenv <- c("mycache", "data.df.multi", "data.df", "data.df.lvl", "Y_list")
+		if (control[["cluster.type"]] == "PSOCK")
+			parallel::clusterExport(cl, varlist = varenv, envir = environment())
+	        parts <- foreach(g = grp,
+                                 .packages = c("stats", "nnet"),
+	                         .noexport = varenv,
+                                 .verbose = verbose) %dopar% {
+		                 first <- g[1]
+                                 multinomial <- "multinomial" %in% data.dists[as.logical(mycache$node.defn[first, ])]
+                                 X <- compute_X(mycache$node.defn.multi[first, ], adj.vars, multinomial, data.df.multi)
+	                         local_res <- matrix(NA_real_, length(g), nc)
+	                         for (idx in 1:length(g)){
+		                     row.num <- g[idx]
+			             Y <- Y_list[[mycache[["children"]][row.num]]]
+	                             local_res[idx, ] <- forLoopContent_precomputedXY(row.num = row.num,
+                                                                             X = X,
+                                                                             Y = Y,
+                                                                             mycache = mycache,
+                                                                             data.dists = data.dists,
+                                                                             data.df.multi = data.df.multi,
+									     data.df.grouping = data.df.grouping,
+                                                                             adj.vars = adj.vars,
+                                                                             data.df = data.df,
+                                                                             data.df.lvl = data.df.lvl,
+                                                                             group.var = group.var,
+                                                                             group.ids = group.ids,
+                                                                             control = control,
+                                                                             n = nvars,
+                                                                             verbose = verbose)
+	                         }
+	                         list(idx = g, val = local_res)
+		}
+		for (p in parts) res[p$idx, ] <- p$val
+	} else {
+		varenv <- c("mycache", "data.df.grouping")
+                parallel::clusterExport(cl, varlist = varenv, envir = environment())
+	        parts <- foreach(g = grp,
+                                 .packages = c("stats", "lme4", "mclogit"),
+	                         .noexport = varenv,
+                                 .verbose = verbose) %dopar% {
+	                         local_res <- matrix(NA_real_, length(g), nc)
+	                         for (idx in 1:length(g)){
+		                     row.num <- g[idx]
+	                             local_res[idx, ] <- forLoopContent_precomputedXY(row.num = row.num,
+                                                                             X = NULL,
+                                                                             Y = NULL,
+                                                                             mycache = mycache,
+                                                                             data.dists = data.dists,
+                                                                             data.df.multi = NULL,
+									     data.df.grouping = data.df.grouping,
+                                                                             adj.vars = adj.vars,
+                                                                             data.df = NULL,
+                                                                             data.df.lvl = NULL,
+                                                                             group.var = group.var,
+                                                                             group.ids = group.ids,
+                                                                             control = control,
+                                                                             n = nvars,
+                                                                             verbose = verbose)
+	                         }
+	                         list(idx = g, val = local_res)
+		}
+		for (p in parts) res[p$idx, ] <- p$val
 	}
-	for (p in parts) res[p$idx, ] <- p$val
       } else {
         for (k in 1:length(grp)){
 	    X <- NULL
