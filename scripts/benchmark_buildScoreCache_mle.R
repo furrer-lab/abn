@@ -1,3 +1,6 @@
+# This script profiles and benchmarks the refactored newBuildScoreCache.mle and the original buildCacheScore.mle code.
+# Tools: bench::mark is used for benchmarking and profvis for the R code profiling.
+
 params <- readRDS(file = "tests/testthat/testdata/input_score_cache_mle.RData")
 params$max.parents <- unique(params$max.parents)
 
@@ -125,3 +128,27 @@ profvis({
 }, prof_output = "scripts/profiler_reports/profvis_buildScoreCache_mle_orig.Rprofvis")
 #profvis(prof_input = "scripts/profiler_reports/profvis_buildScoreCache_mle_orig.Rprofvis")
 
+library(jointprof)
+profOut <- tempfile("prof_buildScoreCache_mle")
+start_profiler(profOut)
+newBuildScoreCache.mle(data.df = params$data.df,
+                    data.dists = params$data.dists,
+                    adj.vars = params$adj.vars,
+                    cor.vars = params$cor.vars,
+                    dag.banned = params$dag.banned,
+                    dag.retained = params$dag.retained,
+                    max.parents = params$max.parents,
+                    which.nodes = params$which.nodes,
+                    defn.res = params$defn.res,
+                    dry.run = params$dry.run,
+                    verbose = params$verbose,
+                    debugging = params$debugging,
+                    centre = params$centre,
+                    force.method = params$force.method,
+                    group.var = params$group.var,
+                    grouped.vars = params$grouped.vars,
+                    group.ids = params$group.ids,
+                    control = params$control)
+stop_profiler()
+#summaryRprof("/tmp/RtmpfIv40G/jointprof4b4976287440.out")
+#profvis::profvis(prof_input = "/tmp/RtmpfIv40G/jointprof4b4976287440.out")

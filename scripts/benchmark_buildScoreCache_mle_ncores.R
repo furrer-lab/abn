@@ -1,3 +1,6 @@
+# Performance comparison for the original buildScoreCache() function when multi cores are used.
+# This scripts also include the identity check between the original code and the help function
+
 library(parallel)
 library(doParallel)
 load("data/n_1000_p_16_nodedists_Balanced_s_02_graph1.Rdata")
@@ -6,6 +9,8 @@ mydists <- n_1000_p_16_nodedists_Balanced_s_02_graph1$dists
 
 source("scripts/setup_score_cache.R")
 params <- readRDS(file = "tests/testthat/testdata/input_score_cache_mle.RData") # with control = NULL
+# The code lines in the setupScoreCache function are extracted from buildScoreCache().
+# setupScoreCache only runs all checks and data cleaning without calling the buildScoreCache.mle() function
 params_c1 <- setupScoreCache(data.df = mydf,
                           data.dists = mydists,
                           method = "mle",
@@ -84,9 +89,7 @@ bsc.orig_c2 = buildScoreCache(data.df = params_c2$data.df,
                               control = params_c2$control)
 )
 
-# Compare results using the buildScoreCache.mle():
-# - code extracted from the buildScoreCache() function
-# - it only runs all checks and data cleaning before calling the buildScoreCache.mle()
+# Compare results using the buildScoreCache.mle() help function:
 lb <- bench::mark(
   bsc.mle.orig_c1 = buildScoreCache.mle(data.df = params_c1$data.df,
                                      data.dists = params_c1$data.dists,
@@ -130,3 +133,5 @@ lb <- bench::mark(
 # Same results, only different output class
 class(bsc.mle.orig_c1) <- c("abnCache")
 identical(bsc.orig, bsc.mle.orig_c1)
+
+

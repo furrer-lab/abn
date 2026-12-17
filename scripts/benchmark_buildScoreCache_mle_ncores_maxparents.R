@@ -1,5 +1,5 @@
-# Performance comparison for the original buildScoreCache() function when multi cores are used.
-# This scripts also include the identity check between the original code and the help function
+# Performance comparison between the buildScoreCache.mle help function (extract from the original code) and the refactored newBuildScoreCache.mle.
+# The benchmark runs for ncores>1 and different values of max.parents.
 # Run: Rscript scripts/benchmark_buildScoreCache_mle_ncores_maxparents.R
 # Note: Failing case removed from the computation: child 14, poisson;  parents:     "b1" "g2" "g3" "p1"; function: `/src/irls_poisson_fast.cpp`
 
