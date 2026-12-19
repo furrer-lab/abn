@@ -150,14 +150,13 @@
 #' array within each coefficient.
 #'
 #' @examples
-#' \dontrun{
 #' # Fit a model
 #' mydists <- list(b1 = "binomial", p1 = "poisson", g1 = "gaussian",
 #'                 b2 = "binomial", p2 = "poisson", b3 = "binomial",
 #'                 g2 = "gaussian", b4 = "binomial", b5 = "binomial",
 #'                 g3 = "gaussian")
 #'
-#' # Build score cache
+#' # With two parents the MLE solver can fail on b1 ~ p1 + p2 (issue #274).
 #' mycache <- buildScoreCache(data.df = ex1.dag.data,
 #'                             data.dists = mydists,
 #'                             method = "mle",
@@ -174,6 +173,9 @@
 #'                              scenario_id = "example_model_v1",
 #'                              label = "Example ABN Model")
 #'
+#' stopifnot(jsonlite::validate(json_export))
+#'
+#' \dontrun{
 #' # View the structure
 #' library(jsonlite)
 #' parsed <- fromJSON(json_export)
