@@ -298,3 +298,156 @@ After a successful GitHub release:
 - **Build Issues**: Check container configurations and dependencies
 - **Version Conflicts**: Ensure version numbers are consistent across all files
 - **CRAN Rejections**: Address CRAN feedback and create a patch release if needed
+
+## Profiling and Benchmarking Guidelines
+
+Guidelines for contributing to or developing the `abn` package: how to profile and  benchmark.
+The scripts used as examples in this section can be found on the [`dev_code_profiling` branch](https://github.com/furrer-lab/abn/blob/dev_code_profiling) of this git repository.
+
+### Code Profiling
+
+#### 1. Resources and tools
+
+##### [`utils::Rprof()`](https://rdrr.io/r/utils/Rprof.html)
+- **Recommendation:** Analyse the output file with `summaryRprof`.
+- **Challenge:** The output is hard to read, so it is usually combined with other visualization tools.
+
+##### [`profvis`](https://github.com/r-lib/profvis)
+- **Notes:** Profiling data is collected using `Rprof()` and interactively explored with an `htmlwidget`. Install with `install.packages("profvis")` (see [CRAN profvis manual](https://cloud.r-project.org/web/packages/profvis/refman/profvis.html#profvis-package) and [profvis site](https://profvis.r-lib.org/) for more details).
+- **Advantage:** Visualizes aggregated data and links it back to the source code (to display the code in the "Flame Graph" tab wrap it in `{}`: `profvis({your_code/function}, prof_output = "path_to_the_output/output.Rprofvis")`.
+- **Challenge, large datasets:** Use `proffer::pprof`, which is expected to be faster.
+- **Challenge, Rcpp code:** It shows that R calls C/C++, but not which functions run inside. Use other tools like `jointprof`.
+
+##### [`proffer::pprof`](https://github.com/r-prof/proffer)
+- **Notes:** Profiles and visualizes with [`pprof`](https://github.com/google/pprof). One graph view needs `Graphviz`
+- **Challenge, Rcpp code:** Same limitation as `profvis`. Use other tools like `jointprof`.
+- **Challenge, output:** Graph information is hard to use.
+
+##### [`jointprof`](https://github.com/r-prof/jointprof)
+- **Notes:** Uses Google's [gperftools](https://github.com/gperftools/gperftools) to profile and `pprof` to visualize (a slight variant of Google's C++ pprof). See also [pprof output details](https://go.dev/blog/pprof) and [installation info](https://transang.me/how-to-install-and-use-gperftools/).
+- **Advantage:** Runs gperftools on Rcpp code. Otherwise gperftools would see only pure C++ code.
+- **Recommendation:** Compile and load the Rcpp code within R first: `Rcpp::sourceCpp("src/irls_binomial_fast_br_gprof.cpp")`
+- **Challenge, pprof binding:** The package is outdated and the binding does not work.
+        - Workaround: run the profiler, which creates a `.out` file. Then analyse it with other tools, e.g. `summaryRprof` or `profvis::profvis(prof_input = file.out)`.
+- **Challenge, memory:** Not available, only time information.
+
+#### 2. Identifying bottlenecks
+
+Example using `profvis` and `jointprof`: [`scripts/benchmark_buildScoreCache_mle.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_buildScoreCache_mle.R).
+Its inputs were generated with the script [`scripts/build_score_cache_mle_testfiles.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/build_score_cache_mle_testfiles.R) and saved in [`tests/testthat/testdata/input_score_cache_mle.Rdata`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/tests/testthat/testdata/input_score_cache_mle.RData).
+
+- **Variability:** Profiler results vary slightly between runs because of sampling. This mostly affects very fast functions, which are the least interesting. As an example, compare two `profvis` runs on the original ABN code:
+```
+profvis({buildScoreCache(data.df = df,
+                         data.dist = dists,
+                         method = "mle",
+                         max.parents = 3,
+                         control = build.control(method = "mle",
+                                                 ncores =  1))
+})
+```
+- **Readability:** It can be hard to tell which function is being called when it is:
+        - anonymous (e.g. inside `apply` functions), or
+        - lazily evaluated (e.g. `fun.return` in `buildScoreCache.mle`).
+- **Hot spots in `buildScoreCache`:**
+        - most memory and time goes to `cbind`, `data_matrix` and the C++ calls.
+        - observed many calls of the GC() function, which is often an indicator of inefficient memory allocation.
+        - values are aggregated, and `profvis` cannot show which functions run inside C/C++ code.
+- **Recommendation:**
+        - Profile inner functions separately, using helper scripts to isolate the code (see [`scripts/benchmark_buildScoreCache_mle.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_buildScoreCache_mle.R) script as an example using the `buildScoreCache.mle` code)
+
+### Benchmarking
+
+#### 1. Resources and tools
+
+| Tool | Tracked info (`ncores == 1`) | Tracked info (`ncores > 1`) |
+|------|------------------------|------------------------|
+| [`bench::mark`](https://bench.r-lib.org/) <br> The tool automatically checks that results are identical. <br>  `bench::press` benchmarks on a parameter grid. | Time, memory allocations, GC | Time (run with `memory = FALSE`) <br> Cannot profile memory in parallel computation. |
+| [`syrup`](https://simonpcouch.com/blog/2024-07-15-syrup/) | Time and memory (RSS only) | Time and memory (RSS only) |
+| [`microbenchmark`](https://www.rdocumentation.org/packages/microbenchmark/versions/1.5.0/topics/microbenchmark) | Time | Time |
+
+Example using `bench::mark` for fixed and mixed effect models: [`benchmark_speedup.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_speedup.R) and [`benchmark_speedup_mixed.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_speedup_mixed.R).
+Example using `syrup` on a parameter grid: [`benchmark_orig_ncores.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_orig_ncores.R) and [`benchmark_newMLE_ncores.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_newMLE_ncores.R).
+
+#### 2. Approach and methodology (example)
+
+**Use cases**
+
+- MLE, `ncores = 1`, fixed model (`group.var` and `group.id == NULL`)
+- MLE, `ncores > 1`, fixed model (`group.var` and `group.id == NULL`)
+- MLE, mixed effect model
+
+**Datasets**
+
+- FCV dataset (Fixed model) from [multiprocessing vignette](https://github.com/furrer-lab/abn/blob/main/vignettes/multiprocessing.Rmd): 300 data points, 16 vars, 5 max.parents
+- Syntetic dataset (Fixed model): [`n_1000_p_16_nodedists_Balanced_s_02_graph1.Rdata`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/data/n_1000_p_16_nodedists_Balanced_s_02_graph1.Rdata): 1000 data points, 16 vars (Note: var 14 (poisson) fails, so it has to be removed from the computation)
+- [g2pbcgrp dataset](https://github.com/furrer-lab/abn/tree/dev_code_profiling#example-3-grouped-data-structures) (Mixed effect model)
+- [`input_score_cache_mle.RData` and `out_build_score_cache_mle.RData`](https://github.com/furrer-lab/abn/tree/dev_code_profiling/tests/testthat/testdata) (for testing)
+
+
+**Recommendations**
+
+- Clean the environment with `rm(list = ls(all.names = TRUE))` and `gc()` before any benchmark.
+- Extract code to isolate bottlenecks and compare alternative solutions:
+        - see [`benchmark_cache_creation.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_cache_creation.R) and [`cache_creation_refactoring.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/cache_creation_refactoring.R) for benchmarking `myCache` creation
+        - see [`benchmark_forLoopContent.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/benchmark_forLoopContent.R) and [`forLoopContent_refactoring.R`](https://github.com/furrer-lab/abn/blob/dev_code_profiling/scripts/forLoopContent_refactoring.R) for benchmarking the `forLoopContent` function
+
+## Multi-threading in ABN (MLE case)
+
+### Armadillo's OpenMP
+
+With `ncores > 1`, the MLE code has **nested parallelism** from Armadillo's OpenMP. It has been observed with datasets of more than 320 rows. See [RcppArmadillo `config.hpp`](https://github.com/RcppCore/RcppArmadillo/blob/master/inst/include/armadillo_bits/config.hpp).
+
+Default settings:
+```cpp
+#define ARMA_OPENMP_THRESHOLD 320 // min. number of elements in a matrix to allow OpenMP parallelisation
+#define ARMA_OPENMP_THREADS 8     // max. number of threads for OpenMP parallelisation
+```
+
+- Per the [Armadillo FAQ](https://arma.sourceforge.net/faq.html), computationally expensive element-wise functions (e.g. `exp()`, `log()`, `cos()`) can run in parallel via OpenMP.
+- This is enabled automatically in ABN by `$(SHLIB_OPENMP_CXXFLAGS)` in `Makevars.in`, which sets `-fopenmp`.
+- **Code that exceeds the threshold:** `arma::exp(eta)` in `irls_poisson_fast.cpp` (the length of `eta` equals the number of rows in the dataset).
+- **Code not affecting parallelism:**
+    - `arma::exp(eta)` in `irls_binomial_fast.cpp` (inside `arma::dot`, not parallelized)
+    - no `exp` in `irls_gaussian_fast.cpp` and `irls_multinomial.cpp`
+
+### Netlib BLAS vs OpenBLAS
+
+Armadillo's matrix multiplication relies on BLAS, so its speed depends on the BLAS implementation. Multi-threaded replacements such as OpenBLAS or MKL are known to outperform Netlib BLAS in matrix multiplications ([FAQ](https://arma.sourceforge.net/faq.html)). However, no improvement was observed in ABN with OpenBLAS, perhaps because it is not sufficiently BLAS-dependent.
+
+- **Default (ABN installation instructions):** single-threaded BLAS. Both `libRblas.so` (R's bundled reference BLAS) and `libblas3.so` (Ubuntu's Netlib reference BLAS) are single-threaded.
+- **OpenBLAS:** multi-threaded BLAS, so it can also induce multi-threading.
+
+
+**Testing with conda/micromamba**
+
+conda/mamba installs OpenBLAS by default. Install [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html) (tested on Ubuntu 24.04), then:
+
+
+```Bash
+echo 'alias conda="micromamba"' >> ~/.bashrc
+source ~/.bashrc
+
+# OpenBLAS (default)
+conda create -n abn_openBlas r-base
+
+# Netlib BLAS
+conda create -n abn_netlib -c conda-forge r-base "libblas=*=*netlib" "liblapack=*=*netlib"
+```
+
+### Disabling multi-threading
+
+| Approach | How | Effect |
+| --- | --- | --- |
+| Runtime | `export OMP_NUM_THREADS=1` | Disables both Armadillo and OpenBLAS (if installed) thread-level parallelism. |
+| Compile-time, permanent (not implemented) | Add `-DARMA_DONT_USE_OPENMP` in `Makevars.in` | Disables Armadillo OpenMP. |
+| Compile-time, use-case dependent | See below | Disables only Armadillo thread-level parallelism. |
+
+
+```Bash
+cd abn
+./cleanup
+# Replace `1001` with the number of rows in the dataset, plus one.
+MAKEFLAGS="PKG_CPPFLAGS=-DARMA_OPENMP_THRESHOLD=1001" R CMD INSTALL .
+```
+
